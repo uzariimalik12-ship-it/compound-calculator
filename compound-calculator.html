@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Compound Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface2: #f2f2ef;
+    --border: rgba(0,0,0,0.09);
+    --border2: rgba(0,0,0,0.16);
+    --text: #1a1a18;
+    --text2: #6b6b67;
+    --text3: #9d9d98;
+    --accent: #1c5fe0;
+    --accent-bg: #e8eefb;
+    --accent-text: #1040b0;
+    --green: #1e6e3a;
+    --green-bg: #e6f5ec;
+    --green-text: #155c30;
+    --amber: #7a4a00;
+    --radius: 10px;
+    --radius-sm: 7px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #141412;
+    --surface: #1f1f1c;
+    --surface2: #2a2a26;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0ec;
+    --text2: #9a9a94;
+    --text3: #5e5e5a;
+    --accent: #4d82f0;
+    --accent-bg: #1a2640;
+    --accent-text: #7aaaf8;
+    --green: #4db87a;
+    --green-bg: #0f2818;
+    --green-text: #6dd494;
+    --amber: #f0b84a;
+    --shadow: 0 1px 6px rgba(0,0,0,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.5;
+    transition: background .2s, color .2s;
+  }
+
+  .app { max-width: 430px; margin: 0 auto; min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
+
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 16px 12px;
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .header-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .header-sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+  .theme-btn {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 0.5px solid var(--border2); background: var(--surface2);
+    cursor: pointer; color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; transition: background .15s; flex-shrink: 0;
+  }
+  .theme-btn:hover { background: var(--border); }
+
+  .tabs {
+    display: flex; background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 16px; overflow-x: auto;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    padding: 11px 14px 10px; font-size: 13px; font-weight: 500;
+    color: var(--text2); border: none; background: none; cursor: pointer;
+    border-bottom: 2px solid transparent; white-space: nowrap;
+    transition: color .15s; flex-shrink: 0;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .panel { display: none; flex: 1; overflow-y: auto; padding-bottom: 2rem; }
+  .panel.active { display: block; }
+
+  .section { padding: 12px 16px; border-bottom: 0.5px solid var(--border); }
+  .section-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--text3); margin-bottom: 10px;
+  }
+  .field-label { font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+
+  input[type="number"], select {
+    width: 100%; padding: 9px 11px; font-size: 14px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text); outline: none;
+    -moz-appearance: textfield; appearance: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type="number"]::placeholder { color: var(--text3); opacity: 1; font-style: italic; font-size: 13px; }
+  input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(28,95,224,.12);
+  }
+  select {
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239d9d98' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px;
+  }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row3 { display: grid; grid-template-columns: 80px 1fr auto; gap: 8px; align-items: end; }
+
+  .input-wrap { position: relative; }
+  .input-prefix {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    font-size: 13px; color: var(--text3); pointer-events: none;
+  }
+  .input-wrap input { padding-left: 26px; }
+
+  .toggle-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 16px; cursor: pointer;
+    border-bottom: 0.5px solid var(--border); user-select: none;
+  }
+  .toggle-row:hover { background: var(--surface2); }
+  .toggle-label { font-size: 14px; }
+  .toggle-sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+  .toggle-info { flex: 1; }
+  .badge-opt {
+    font-size: 10px; padding: 2px 7px; border-radius: 20px;
+    background: var(--surface2); color: var(--text3);
+    border: 0.5px solid var(--border); font-weight: 500;
+  }
+  .sw {
+    width: 36px; height: 21px; background: var(--border2);
+    border-radius: 12px; position: relative; transition: background .2s; flex-shrink: 0;
+  }
+  .sw.on { background: var(--accent); }
+  .sw::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 15px; height: 15px; border-radius: 50%; background: #fff;
+    transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  .sw.on::after { transform: translateX(15px); }
+  .opt-section {
+    background: var(--surface2); border-bottom: 0.5px solid var(--border);
+    padding: 12px 16px; display: none;
+  }
+  .opt-section.open { display: block; }
+
+  .calc-btn {
+    width: calc(100% - 32px); margin: 14px 16px 0; padding: 13px;
+    background: var(--accent); color: #fff; border: none;
+    border-radius: var(--radius); font-size: 15px; font-weight: 600;
+    cursor: pointer; letter-spacing: -0.01em;
+    transition: opacity .15s, transform .1s;
+  }
+  .calc-btn:active { opacity: .88; transform: scale(0.99); }
+
+  .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px 16px; }
+  .metric {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 12px 13px; box-shadow: var(--shadow);
+  }
+  .metric.full { grid-column: span 2; }
+  .metric.accent { background: var(--accent-bg); border-color: rgba(28,95,224,.15); }
+  .metric.green { background: var(--green-bg); border-color: rgba(30,110,58,.15); }
+  .metric-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .metric-val { font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; }
+  .metric.accent .metric-val { color: var(--accent-text); }
+  .metric.green .metric-val { color: var(--green-text); }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+  .chart-section { padding: 0 16px 14px; }
+  .chart-title { font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .chart-box { position: relative; height: 210px; }
+  .legend { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  .breakdown-section { padding: 0 16px; }
+  .table-wrap {
+    border: 0.5px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; overflow-x: auto; box-shadow: var(--shadow);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 340px; }
+  th {
+    background: var(--surface2); padding: 8px 10px; text-align: right;
+    font-weight: 600; font-size: 11px; color: var(--text2);
+    border-bottom: 0.5px solid var(--border); white-space: nowrap; position: sticky; top: 0;
+  }
+  th:first-child { text-align: left; }
+  td {
+    padding: 8px 10px; text-align: right;
+    border-bottom: 0.5px solid var(--border); color: var(--text); background: var(--surface);
+  }
+  td:first-child { text-align: left; font-weight: 500; color: var(--text2); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .td-pos { color: var(--green); font-weight: 500; }
+
+  .empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px;
+    padding: 3rem 2rem; color: var(--text3); text-align: center;
+  }
+  .empty-icon { font-size: 36px; opacity: .4; }
+  .empty p { font-size: 13px; line-height: 1.5; }
+
+  .share-btn {
+    width: calc(100% - 32px); margin: 0 16px 14px; padding: 10px;
+    background: none; border: 0.5px solid var(--border2);
+    border-radius: var(--radius); color: var(--text2); font-size: 13px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .share-btn:hover { background: var(--surface2); }
+
+  .spacer { height: 12px; }
+  .section-note { font-size: 11px; color: var(--text3); margin-top: 6px; line-height: 1.5; }
+  .comp-hint {
+    font-size: 12px; color: var(--accent); font-style: italic;
+    min-width: 80px; text-align: right; padding-bottom: 9px;
+  }
+  .mb8 { margin-bottom: 8px; }
+  .mb10 { margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <div>
+      <div class="header-title">Compound Calculator</div>
+      <div class="header-sub">Interest · Contributions · Inflation</div>
+    </div>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle dark mode">🌙</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('inputs',this)">Inputs</button>
+    <button class="tab" onclick="switchTab('results',this)">Results</button>
+    <button class="tab" onclick="switchTab('breakdown',this)">Yearly breakdown</button>
+  </div>
+
+  <!-- INPUTS PANEL -->
+  <div id="tab-inputs" class="panel active">
+
+    <!-- Currency + Principal -->
+    <div class="section">
+      <div class="section-label">Starting amount</div>
+      <div class="row2">
+        <div>
+          <div class="field-label">Currency</div>
+          <select id="currency" onchange="updateSymbol()">
+            <option value="PKR" data-sym="₨">PKR ₨</option>
+            <option value="USD" data-sym="$">USD $</option>
+            <option value="EUR" data-sym="€">EUR €</option>
+            <option value="GBP" data-sym="£">GBP £</option>
+            <option value="AED" data-sym="د.إ">AED</option>
+            <option value="SAR" data-sym="﷼">SAR</option>
+          </select>
+        </div>
+        <div>
+          <div class="field-label">Principal amount</div>
+          <div class="input-wrap">
+            <span class="input-prefix" id="symPrefix">₨</span>
+            <input type="number" id="principal" placeholder="e.g. 100000" min="0" step="1000">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interest rate -->
+    <div class="section">
+      <div class="section-label">Interest rate</div>
+      <div class="row2">
+        <div>
+          <div class="field-label">Rate (%)</div>
+          <input type="number" id="rate" placeholder="e.g. 9" min="0" max="999" step="0.1">
+        </div>
+        <div>
+          <div class="field-label">Quoted per</div>
+          <select id="rateFreq">
+            <option value="yearly" selected>Year</option>
+            <option value="monthly">Month</option>
+            <option value="daily">Day</option>
+          </select>
+        </div>
+      </div>
+      <p class="section-note">If your bank says "9% per annum", choose Year. If it says "0.75% monthly", choose Month.</p>
+    </div>
+
+    <!-- Duration -->
+    <div class="section">
+      <div class="section-label">Investment duration</div>
+      <div class="row2">
+        <div>
+          <div class="field-label">How long</div>
+          <input type="number" id="durNum" placeholder="e.g. 10" min="1" step="1">
+        </div>
+        <div>
+          <div class="field-label">Unit</div>
+          <select id="durUnit">
+            <option value="years" selected>Years</option>
+            <option value="months">Months</option>
+            <option value="fortnights">Fortnights</option>
+            <option value="days">Days</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compounding frequency -->
+    <div class="section">
+      <div class="section-label">Compounding frequency</div>
+      <div class="field-label mb8">Compound interest every…</div>
+      <div class="row3">
+        <input type="number" id="compEvery" placeholder="e.g. 6" min="1" step="1" oninput="updateCompDisplay()" >
+        <select id="compUnit" onchange="updateCompDisplay()">
+          <option value="days">Days</option>
+          <option value="fortnights">Fortnights</option>
+          <option value="months" selected>Months</option>
+          <option value="years">Years</option>
+        </select>
+        <div class="comp-hint" id="compFreqDisplay"></div>
+      </div>
+      <p class="section-note">e.g. enter 6 + Months = compounds every 6 months (twice a year). Enter 1 + Years = compounds once a year.</p>
+    </div>
+
+    <!-- Recurring contributions -->
+    <div class="toggle-row" onclick="toggleOpt('contrib')">
+      <div class="sw" id="contribSw"></div>
+      <div class="toggle-info">
+        <div class="toggle-label">Recurring contributions</div>
+        <div class="toggle-sub">Regular top-ups to your investment</div>
+      </div>
+      <div class="badge-opt">Optional</div>
+    </div>
+    <div class="opt-section" id="contribSection">
+      <div class="row2 mb10">
+        <div>
+          <div class="field-label">Amount</div>
+          <div class="input-wrap">
+            <span class="input-prefix" id="symPrefix2">₨</span>
+            <input type="number" id="contribAmt" placeholder="e.g. 5000" min="0" step="500">
+          </div>
+        </div>
+        <div>
+          <div class="field-label">Every</div>
+          <select id="contribFreq">
+            <option value="daily">Day</option>
+            <option value="fortnightly">Fortnight</option>
+            <option value="monthly" selected>Month</option>
+            <option value="yearly">Year</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-label mb8">Contribute for how long?</div>
+      <div class="row2">
+        <input type="number" id="contribDurNum" placeholder="e.g. 5" min="1" step="1">
+        <select id="contribDurUnit">
+          <option value="years" selected>Years</option>
+          <option value="months">Months</option>
+          <option value="fortnights">Fortnights</option>
+          <option value="days">Days</option>
+        </select>
+      </div>
+      <p class="section-note">Can be shorter than the total duration — contributions stop but the money keeps compounding.</p>
+    </div>
+
+    <!-- Inflation -->
+    <div class="toggle-row" onclick="toggleOpt('inflation')">
+      <div class="sw" id="inflationSw"></div>
+      <div class="toggle-info">
+        <div class="toggle-label">Inflation adjustment</div>
+        <div class="toggle-sub">See the real value in today's money</div>
+      </div>
+      <div class="badge-opt">Optional</div>
+    </div>
+    <div class="opt-section" id="inflationSection">
+      <div class="field-label mb8">Annual inflation rate (%)</div>
+      <input type="number" id="inflationRate" placeholder="e.g. 6 (Pakistan avg ~6–8%)" min="0" max="100" step="0.1" style="margin-bottom:6px">
+      <p class="section-note">Adjusts the final amount to show what it's actually worth in today's purchasing power.</p>
+    </div>
+
+    <!-- Tax -->
+    <div class="toggle-row" onclick="toggleOpt('tax')">
+      <div class="sw" id="taxSw"></div>
+      <div class="toggle-info">
+        <div class="toggle-label">Tax on interest</div>
+        <div class="toggle-sub">Deducted annually from interest earned</div>
+      </div>
+      <div class="badge-opt">Optional</div>
+    </div>
+    <div class="opt-section" id="taxSection">
+      <div class="field-label mb8">Tax rate on interest earned (%)</div>
+      <input type="number" id="taxRate" placeholder="e.g. 15" min="0" max="100" step="1" style="margin-bottom:6px">
+      <p class="section-note">Applied each year to interest earned that year only — not on your principal or contributions.</p>
+    </div>
+
+    <div class="spacer"></div>
+    <button class="calc-btn" onclick="calculate()">Calculate</button>
+    <div class="spacer"></div>
+  </div>
+
+  <!-- RESULTS PANEL -->
+  <div id="tab-results" class="panel">
+    <div id="results-content">
+      <div class="empty">
+        <div class="empty-icon">📈</div>
+        <p>Fill in the Inputs tab and tap <strong>Calculate</strong> to see your results here.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- BREAKDOWN PANEL -->
+  <div id="tab-breakdown" class="panel">
+    <div id="breakdown-content">
+      <div class="empty">
+        <div class="empty-icon">📋</div>
+        <p>A year-by-year breakdown will appear here after you calculate.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let sym = '₨';
+let opts = { contrib: false, inflation: false, tax: false };
+let chartInst = null;
+let isDark = false;
+
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : '');
+  document.getElementById('themeBtn').textContent = isDark ? '☀️' : '🌙';
+  if (chartInst) redrawChart();
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+function toggleOpt(name) {
+  opts[name] = !opts[name];
+  document.getElementById(name + 'Sw').classList.toggle('on', opts[name]);
+  document.getElementById(name + 'Section').classList.toggle('open', opts[name]);
+}
+
+function updateSymbol() {
+  const sel = document.getElementById('currency');
+  sym = sel.options[sel.selectedIndex].getAttribute('data-sym') || sel.value;
+  document.getElementById('symPrefix').textContent = sym;
+  document.getElementById('symPrefix2').textContent = sym;
+}
+
+function updateCompDisplay() {
+  const n = parseFloat(document.getElementById('compEvery').value);
+  const u = document.getElementById('compUnit').value;
+  const el = document.getElementById('compFreqDisplay');
+  if (!n || n <= 0) { el.textContent = ''; return; }
+  const perYear = { days: 365, fortnights: 26, months: 12, years: 1 }[u] / n;
+  const rounded = Math.round(perYear * 100) / 100;
+  el.textContent = rounded >= 1 ? `= ${rounded}×/yr` : `= every ${(1/rounded).toFixed(1)} yrs`;
+}
+
+function toAnnualRate(rate, freq) {
+  const r = rate / 100;
+  if (freq === 'monthly') return Math.pow(1 + r, 12) - 1;
+  if (freq === 'daily') return Math.pow(1 + r, 365) - 1;
+  return r;
+}
+
+function toYears(num, unit) {
+  return { years: num, months: num / 12, fortnights: num / 26, days: num / 365 }[unit] || num;
+}
+
+function compTimesPerYear(every, unit) {
+  return { days: 365, fortnights: 26, months: 12, years: 1 }[unit] / every;
+}
+
+function contribPerYear(freq) {
+  return { daily: 365, fortnightly: 26, monthly: 12, yearly: 1 }[freq] || 12;
+}
+
+function fmt(n) { return sym + Math.round(n).toLocaleString(); }
+function fmtPct(n) { return (Math.round(n * 10) / 10).toFixed(1) + '%'; }
+
+let lastCalcData = null;
+
+function calculate() {
+  const principal = parseFloat(document.getElementById('principal').value) || 0;
+  const rawRate = parseFloat(document.getElementById('rate').value) || 0;
+  const rateFreq = document.getElementById('rateFreq').value;
+  const durNum = parseFloat(document.getElementById('durNum').value) || 1;
+  const durUnit = document.getElementById('durUnit').value;
+  const compEvery = parseFloat(document.getElementById('compEvery').value) || 1;
+  const compUnit = document.getElementById('compUnit').value;
+
+  const annualRate = toAnnualRate(rawRate, rateFreq);
+  const totalYearsF = toYears(durNum, durUnit);
+  const totalYears = Math.ceil(totalYearsF);
+  const n = compTimesPerYear(compEvery, compUnit);
+
+  const useContrib = opts.contrib;
+  const contribAmt = useContrib ? (parseFloat(document.getElementById('contribAmt').value) || 0) : 0;
+  const contribFreq = useContrib ? document.getElementById('contribFreq').value : 'monthly';
+  const contribDurNum = useContrib ? (parseFloat(document.getElementById('contribDurNum').value) || totalYearsF) : totalYearsF;
+  const contribDurUnit = useContrib ? document.getElementById('contribDurUnit').value : 'years';
+  const contribYears = toYears(contribDurNum, contribDurUnit);
+  const cpy = contribPerYear(contribFreq);
+
+  const useInflation = opts.inflation;
+  const inflRate = useInflation ? (parseFloat(document.getElementById('inflationRate').value) || 0) / 100 : 0;
+  const useTax = opts.tax;
+  const taxRate = useTax ? (parseFloat(document.getElementById('taxRate').value) || 0) / 100 : 0;
+
+  let balance = principal;
+  let totalContrib = principal;
+  let cumulativeInterestNet = 0;
+  let cumulativeTax = 0;
+  const rows = [], labels = [], dataBal = [], dataContrib = [], dataReal = [];
+  const ratePerComp = annualRate / n;
+
+  for (let y = 1; y <= totalYears; y++) {
+    const yearFrac = Math.min(y, totalYearsF) - Math.max(y - 1, 0);
+    const nThisYear = Math.round(n * yearFrac);
+    const stillContrib = (y - 1) < contribYears;
+    const contribThisYear = stillContrib ? contribAmt * cpy * Math.min(yearFrac, Math.max(0, contribYears - (y - 1))) : 0;
+    const contribPerPeriod = nThisYear > 0 ? contribThisYear / nThisYear : 0;
+    let yearInterest = 0;
+
+    for (let p = 0; p < nThisYear; p++) {
+      balance += contribPerPeriod;
+      const interest = balance * ratePerComp;
+      balance += interest;
+      yearInterest += interest;
+    }
+
+    totalContrib += contribThisYear;
+    const taxThisYear = yearInterest * taxRate;
+    balance -= taxThisYear;
+    cumulativeTax += taxThisYear;
+    cumulativeInterestNet += (yearInterest - taxThisYear);
+
+    const realVal = useInflation ? balance / Math.pow(1 + inflRate, y) : balance;
+    labels.push('Yr ' + y);
+    dataBal.push(Math.round(balance));
+    dataContrib.push(Math.round(totalContrib));
+    dataReal.push(Math.round(realVal));
+    rows.push({ year: y, contrib: Math.round(totalContrib), interestNet: Math.round(cumulativeInterestNet), tax: Math.round(cumulativeTax), balance: Math.round(balance), real: Math.round(realVal) });
+  }
+
+  const finalBal = balance;
+  const realFinal = useInflation ? finalBal / Math.pow(1 + inflRate, totalYearsF) : finalBal;
+  const totalReturn = totalContrib > 0 ? ((finalBal - totalContrib) / totalContrib * 100) : 0;
+
+  lastCalcData = { labels, dataBal, dataContrib, dataReal, useInflation };
+
+  document.getElementById('results-content').innerHTML = `
+    <div class="result-grid">
+      <div class="metric accent full">
+        <div class="metric-label">Final balance</div>
+        <div class="metric-val">${fmt(finalBal)}</div>
+        <div class="metric-sub">After ${durNum} ${durUnit}</div>
+      </div>
+      <div class="metric green">
+        <div class="metric-label">Interest earned${useTax ? ' (after tax)' : ''}</div>
+        <div class="metric-val">${fmt(cumulativeInterestNet)}</div>
+        <div class="metric-sub">${fmtPct(totalReturn)} total return</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Total invested</div>
+        <div class="metric-val">${fmt(totalContrib)}</div>
+        <div class="metric-sub">Principal${useContrib ? ' + contributions' : ''}</div>
+      </div>
+      ${useTax ? `<div class="metric full"><div class="metric-label">Tax paid</div><div class="metric-val">${fmt(cumulativeTax)}</div><div class="metric-sub">On interest earned each year</div></div>` : ''}
+      ${useInflation ? `<div class="metric full"><div class="metric-label">Real value (today's money)</div><div class="metric-val">${fmt(realFinal)}</div><div class="metric-sub">Adjusted for ${fmtPct(inflRate * 100)} annual inflation</div></div>` : ''}
+    </div>
+    <div class="chart-section">
+      <div class="chart-title">Growth over time</div>
+      <div class="chart-box"><canvas id="growthChart" role="img" aria-label="Line chart: balance grows to ${fmt(finalBal)} over ${totalYears} years"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#2a6be0"></div>Balance</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#aaa"></div>Invested</div>
+        ${useInflation ? `<div class="legend-item"><div class="legend-dot" style="background:#2a9e58"></div>Real value</div>` : ''}
+      </div>
+    </div>
+    <button class="share-btn" onclick="shareResults(${finalBal},${totalContrib},${cumulativeInterestNet})">📋 Copy results to clipboard</button>
+  `;
+
+  renderChart(labels, dataBal, dataContrib, dataReal, useInflation);
+
+  document.getElementById('breakdown-content').innerHTML = `
+    <div style="padding:12px 16px 8px;font-size:12px;color:var(--text3)">Cumulative values. All amounts in ${document.getElementById('currency').value}.</div>
+    <div class="breakdown-section">
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Year</th><th>Invested</th><th>Interest${useTax?' (net)':''}</th>
+            ${useTax ? '<th>Tax</th>' : ''}<th>Balance</th>
+            ${useInflation ? '<th>Real value</th>' : ''}
+          </tr></thead>
+          <tbody>${rows.map(r => `<tr>
+            <td>${r.year}</td>
+            <td>${r.contrib.toLocaleString()}</td>
+            <td class="td-pos">+${r.interestNet.toLocaleString()}</td>
+            ${useTax ? `<td style="color:var(--amber)">-${r.tax.toLocaleString()}</td>` : ''}
+            <td><strong>${r.balance.toLocaleString()}</strong></td>
+            ${useInflation ? `<td style="color:var(--text2)">${r.real.toLocaleString()}</td>` : ''}
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="spacer"></div>
+  `;
+
+  switchTab('results', document.querySelectorAll('.tab')[1]);
+}
+
+function renderChart(labels, dataBal, dataContrib, dataReal, useInflation) {
+  if (chartInst) { chartInst.destroy(); chartInst = null; }
+  const ctx = document.getElementById('growthChart');
+  if (!ctx) return;
+  const textColor = isDark ? '#9a9a94' : '#6b6b67';
+  const gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+  const datasets = [
+    { label:'Balance', data:dataBal, borderColor:'#2a6be0', backgroundColor: isDark ? 'rgba(42,107,224,.12)' : 'rgba(42,107,224,.08)', fill:true, tension:.4, pointRadius:2, pointHoverRadius:5, borderWidth:2 },
+    { label:'Invested', data:dataContrib, borderColor: isDark ? '#555' : '#bbb', borderDash:[4,3], fill:false, tension:.4, pointRadius:0, borderWidth:1.5 }
+  ];
+  if (useInflation) datasets.push({ label:'Real value', data:dataReal, borderColor:'#2a9e58', backgroundColor: isDark ? 'rgba(42,158,88,.1)' : 'rgba(42,158,88,.07)', fill:true, tension:.4, pointRadius:0, borderWidth:1.5 });
+
+  chartInst = new Chart(ctx, {
+    type: 'line', data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + sym + c.parsed.y.toLocaleString() } } },
+      scales: {
+        x: { ticks: { font:{size:10}, color:textColor, maxRotation:45, autoSkip:true, maxTicksLimit:10 }, grid: { color:gridColor } },
+        y: { ticks: { font:{size:10}, color:textColor, callback: v => v>=1e9 ? sym+(v/1e9).toFixed(1)+'B' : v>=1e6 ? sym+(v/1e6).toFixed(1)+'M' : v>=1e3 ? sym+(v/1e3).toFixed(0)+'K' : sym+v }, grid: { color:gridColor } }
+      }
+    }
+  });
+}
+
+function redrawChart() {
+  if (!lastCalcData) return;
+  const { labels, dataBal, dataContrib, dataReal, useInflation } = lastCalcData;
+  renderChart(labels, dataBal, dataContrib, dataReal, useInflation);
+}
+
+function shareResults(bal, contrib, interest) {
+  const text = `Compound Interest Results\nFinal balance: ${fmt(bal)}\nTotal invested: ${fmt(contrib)}\nInterest earned: ${fmt(interest)}\nCalculated with Compound Calculator`;
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => alert('Copied to clipboard!'));
+  else alert(text);
+}
+</script>
+</body>
+</html>
